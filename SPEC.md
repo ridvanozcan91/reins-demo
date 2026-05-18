@@ -10,6 +10,7 @@ Goals:
 2. Show `@ReinsEval` driving a parameterized JUnit test against an LLM-backed harness.
 3. Demonstrate Reins's auto-configuration: when an `EmbeddingModel` bean is present, `EmbeddingSimilarityCalculator` is auto-wired with **zero** configuration on the user's side.
 4. Make the value proposition obvious: two harness versions, one dataset, two reports — clear pass-rate delta.
+5. **Run fully locally with no API keys** — Ollama for both chat and embeddings.
 
 This project does **not** modify or fork Reins. It depends on `reins-spring-boot-starter:0.1.0-SNAPSHOT` (installed locally via `mvn install` in the reins repo, or pulled from Maven Central once published).
 
@@ -20,12 +21,27 @@ This project does **not** modify or fork Reins. It depends on `reins-spring-boot
 - **Java**: 21 (LTS)
 - **Spring Boot**: 3.3.5 (must match Reins's compile-time version)
 - **Spring AI**: 1.1.6 (must match Reins)
-- **OpenAI**: chat model `gpt-4o-mini`, embedding model `text-embedding-3-small`
+- **Ollama** (local LLM runtime, https://ollama.com):
+   - Chat model: `llama3.1:8b` (4.7 GB download, ~6 GB resident)
+   - Embedding model: `nomic-embed-text` (274 MB, 768-dim vectors)
 - **Vector store**: `SimpleVectorStore` (in-memory) — keeps the demo dependency-free; no Docker, no Postgres
 - **Reins**: `io.github.ridvanozcan91:reins-spring-boot-starter:0.1.0-SNAPSHOT`
 - **Build tool**: Maven 3.9+
 
 Use Spring AI BOM + Spring Boot dependencies BOM for version management.
+
+### Hardware requirements
+
+`llama3.1:8b` needs ~6 GB RAM resident. Suitable for any 16 GB laptop. On Apple Silicon and modern Linux with a discrete GPU it runs fast (>20 tokens/s); on a CPU-only x86 laptop expect 5-10 tokens/s, so the full eval suite (~20 chat invocations) will take 5-10 minutes.
+
+If you have only 8 GB of RAM, swap the chat model to `llama3.2:3b` in `application.yml`. Expect lower pass rates from the baseline harness (smaller models hallucinate more); the comparison story still works.
+
+### Why local models for a demo?
+
+- **Zero cost** — important for a public repo people will clone and run.
+- **No secrets to manage** — no `OPENAI_API_KEY`, no `.env` to gitignore.
+- **Reproducible** — model weights are pinned by tag, no provider-side updates.
+- **Demonstrates portability** — Reins works identically with any Spring AI provider; the only file that changes between providers is `application.yml`.
 
 ---
 
@@ -37,7 +53,6 @@ reins-demo/
 ├── README.md
 ├── LICENSE                      (Apache 2.0)
 ├── .gitignore
-├── .env.example                 (OPENAI_API_KEY=sk-...)
 ├── src/
 │   ├── main/
 │   │   ├── java/
@@ -68,10 +83,32 @@ reins-demo/
 │       │       ├── BaselineRagHarnessEvalTest.java
 │       │       └── DetailedRagHarnessEvalTest.java
 │       └── resources/
-│           ├── application-test.yml                  (optional; reuses main config)
 │           └── evals/
 │               └── faq-cases.json                    (10 cases)
 ```
+
+---
+
+## Prerequisites
+
+Before running anything:
+
+1. **Install Ollama**:
+   - macOS / Linux: `curl -fsSL https://ollama.com/install.sh | sh`
+   - Or download from https://ollama.com/download
+2. **Pull the models**:
+   ```bash
+   ollama pull llama3.1:8b
+   ollama pull nomic-embed-text
+   ```
+3. **Make sure Ollama is running**:
+   ```bash
+   ollama serve   # if not already running as a service
+   curl http://localhost:11434/api/tags   # should list both models
+   ```
+4. **Install Reins locally**: in the `reins` repo clone, `mvn clean install -DskipTests`
+
+That's it — no API keys, no environment variables, no Docker.
 
 ---
 
@@ -90,7 +127,7 @@ reins-demo/
     <packaging>jar</packaging>
 
     <name>reins-demo</name>
-    <description>Reference RAG demo for the Reins library</description>
+    <description>Reference RAG demo for the Reins library, running on local Ollama</description>
 
     <properties>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
@@ -134,10 +171,10 @@ reins-demo/
             <artifactId>spring-boot-starter</artifactId>
         </dependency>
 
-        <!-- Spring AI: OpenAI (chat + embedding) + vector store advisor -->
+        <!-- Spring AI: Ollama (chat + embedding) + vector store advisor -->
         <dependency>
             <groupId>org.springframework.ai</groupId>
-            <artifactId>spring-ai-starter-model-openai</artifactId>
+            <artifactId>spring-ai-starter-model-ollama</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.ai</groupId>
@@ -178,8 +215,8 @@ reins-demo/
 **Critical points**:
 
 - `reins-spring-boot-starter` brings `spring-boot-starter-test` in compile scope (this is intentional in reins). Do not redeclare it.
-- `spring-ai-advisors-vector-store` is the module that provides `QuestionAnswerAdvisor` in 1.1.x. If your local 1.1.6 surfaces `QuestionAnswerAdvisor` from core, this dependency is harmless.
-- `spring-ai-starter-model-openai` auto-configures both `OpenAiChatModel` (→ `ChatClient.Builder` bean) and `OpenAiEmbeddingModel` (→ `EmbeddingModel` bean). Reins detects the latter and wires `EmbeddingSimilarityCalculator` automatically.
+- `spring-ai-advisors-vector-store` is the module that provides `QuestionAnswerAdvisor` in 1.1.x.
+- `spring-ai-starter-model-ollama` auto-configures both an `OllamaChatModel` (→ `ChatClient.Builder` bean) and `OllamaEmbeddingModel` (→ `EmbeddingModel` bean). Reins detects the latter and wires `EmbeddingSimilarityCalculator` automatically.
 
 ---
 
@@ -192,15 +229,15 @@ spring:
   application:
     name: reins-demo
   ai:
-    openai:
-      api-key: ${OPENAI_API_KEY}
+    ollama:
+      base-url: http://localhost:11434
       chat:
         options:
-          model: gpt-4o-mini
+          model: llama3.1:8b
           temperature: 0.0          # deterministic for stable eval
       embedding:
         options:
-          model: text-embedding-3-small
+          model: nomic-embed-text
 
 logging:
   level:
@@ -208,13 +245,9 @@ logging:
     io.github.ridvanozcan91: INFO
 ```
 
-`temperature: 0.0` is deliberate — eval results need to be reproducible. If two runs of the same harness on the same case produce different answers, the comparison story collapses.
+`temperature: 0.0` is deliberate — eval results need to be reproducible. Ollama's `llama3.1:8b` at temperature 0 is highly stable run-to-run (more so than hosted models, since you control the weights).
 
-### `.env.example`
-
-```
-OPENAI_API_KEY=sk-replace-with-your-key
-```
+If running on 8 GB RAM, change `llama3.1:8b` to `llama3.2:3b` (and `ollama pull llama3.2:3b` first).
 
 ### `.gitignore`
 
@@ -225,15 +258,15 @@ target/
 .vscode/
 .DS_Store
 *.log
-.env
-vectorstore-cache.json
 ```
+
+No `.env` to ignore — there are no secrets in this project.
 
 ---
 
 ## Implementation — Step by Step
 
-### Step 0: Install Reins locally
+### Step 0: Install Reins locally + pull Ollama models
 
 In the local clone of the `reins` repo:
 
@@ -241,9 +274,17 @@ In the local clone of the `reins` repo:
 mvn clean install -DskipTests
 ```
 
-This publishes `io.github.ridvanozcan91:reins-spring-boot-starter:0.1.0-SNAPSHOT` to `~/.m2/repository`. Without this step the demo will not resolve the Reins dependency.
+Then:
 
-### Acceptance: `mvn dependency:resolve` in `reins-demo` succeeds without errors.
+```bash
+ollama pull llama3.1:8b
+ollama pull nomic-embed-text
+ollama serve   # if not already running as a service
+```
+
+### Acceptance:
+- `mvn dependency:resolve` in `reins-demo` succeeds without errors.
+- `curl http://localhost:11434/api/tags` lists both models.
 
 ---
 
@@ -267,7 +308,7 @@ public class ReinsDemoApplication {
 
 That's it — no controllers, no REST endpoints. The demo's purpose is to run eval tests, not to serve HTTP traffic. (If you want a `/chat` endpoint as a stretch goal, add it later. Keep v0.1.0 of the demo focused.)
 
-### Acceptance: `mvn spring-boot:run` starts and exits cleanly (or stays up; either is fine).
+### Acceptance: `mvn spring-boot:run` starts cleanly. Ollama connection succeeds (no `Connection refused` to port 11434).
 
 ---
 
@@ -434,6 +475,8 @@ public class VectorStoreConfig {
 }
 ```
 
+The injected `EmbeddingModel` is `OllamaEmbeddingModel`, auto-configured by `spring-ai-starter-model-ollama`. `SimpleVectorStore` stores whatever dimensionality the embedding model produces (`nomic-embed-text` → 768).
+
 ### Acceptance: `VectorStore` bean exists in the context, no startup errors.
 
 ---
@@ -466,6 +509,9 @@ import java.util.Map;
  * Loads all classpath:kb/*.md files into the VectorStore at application startup.
  * Runs once per JVM; tests share the same context so this only fires once across
  * the whole test suite.
+ *
+ * Embedding happens via the local Ollama nomic-embed-text model. Expect ~1-2 seconds
+ * total for the 8 docs on a typical laptop.
  */
 @Configuration
 public class KnowledgeBaseLoader {
@@ -634,11 +680,13 @@ public class DetailedRagHarness implements ReinsHarness {
 }
 ```
 
-The interesting design choices:
+Design choices:
 
 - Same retrieval (topK=3) so the comparison isolates **prompt engineering**, not retrieval tuning.
 - Explicit refusal string for out-of-scope questions — this is what beats the baseline on hallucination cases.
 - Few-shot examples carry both shape (one sentence) and behavior (refuse politely).
+
+**On llama3.1:8b specifically**: 8B-class instruction-tuned models follow few-shot patterns less reliably than frontier hosted models. If you observe the detailed harness still hallucinating on out-of-scope questions, the fix is usually to **make the refusal example more prominent** (move it to first, or repeat it). Do not lower the threshold — that masks the bug.
 
 ### Acceptance: same as Step 5 but for `rag/v2-detailed`.
 
@@ -646,7 +694,7 @@ The interesting design choices:
 
 ### Step 7: Eval dataset
 
-**`src/test/resources/evals/faq-cases.json`** — 10 cases. Categories noted in `metadata.category` for analysis (Reins surfaces metadata in reports).
+**`src/test/resources/evals/faq-cases.json`** — 10 cases. Categories noted in `metadata.category` for analysis.
 
 ```json
 [
@@ -713,12 +761,12 @@ The interesting design choices:
 ]
 ```
 
-Design notes for whoever maintains this dataset later:
+Design notes:
 
 - **factual (4)**: single-doc lookup. Both harnesses should pass these. They're the floor.
-- **anti-hallucination (2)**: the doc set has no Windows app and no phone support. v1 will likely invent something; v2's explicit refusal rule should produce a verbatim match.
-- **synthesis (2)**: requires combining two facts (e.g., "PDF export needs Pro" + "user is on Free"). Tests whether the system reasons over context.
-- **ambiguous (2)**: user phrasing doesn't use the exact terms in the docs ("text message" vs "SMS", "loses signal" vs "offline"). Tests retrieval + grounding.
+- **anti-hallucination (2)**: the doc set has no Windows app and no phone support. v1 will likely invent something; v2's explicit refusal rule should produce a verbatim or near-verbatim match.
+- **synthesis (2)**: requires combining two facts. Tests whether the system reasons over context.
+- **ambiguous (2)**: user phrasing doesn't use the exact terms in the docs. Tests retrieval + grounding.
 
 ### Acceptance: dataset loads via `DatasetLoader.load("evals/faq-cases.json")` with 10 cases, no validation errors.
 
@@ -759,6 +807,7 @@ class BaselineRagHarnessEvalTest {
 - `mvn test -Dtest=BaselineRagHarnessEvalTest` runs 10 invocations.
 - Console emits Reins's summary box with PASS/FAIL counts and avg similarity.
 - A JSON file appears at `target/reins-reports/BaselineRagHarnessEvalTest-<timestamp>.json`.
+- Total time: 3-6 minutes on a typical laptop (10 chat calls + 20 embedding calls, all local).
 
 ---
 
@@ -792,12 +841,13 @@ class DetailedRagHarnessEvalTest {
 }
 ```
 
-Identical structure to Step 8, different harness. Both classes share the same Spring context (Spring Boot test caches by configuration fingerprint), so the vector store is ingested **once** for the whole suite.
+Identical structure to Step 8, different harness. Both classes share the same Spring context (Spring Boot test caches by configuration fingerprint), so the vector store is ingested **once** for the whole suite. With Ollama, this is doubly valuable — re-ingesting would re-embed all chunks locally.
 
 ### Acceptance:
 
 - `mvn test -Dtest=DetailedRagHarnessEvalTest` runs 10 invocations.
 - A second JSON report appears at `target/reins-reports/DetailedRagHarnessEvalTest-<timestamp>.json`.
+- Total combined wall time for `mvn test` (both classes): 5-10 minutes.
 
 ---
 
@@ -819,7 +869,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.*;
-import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -914,19 +963,22 @@ mvn exec:java -Dexec.mainClass="io.github.ridvanozcan91.reinsdemo.compare.Report
 Write a README that covers, in this order:
 
 1. **What this repo demonstrates** (one paragraph)
-2. **Prerequisites**: Java 21, Maven, an OpenAI API key, locally installed Reins (`mvn install` in the reins repo)
+2. **Prerequisites**:
+   - Java 21, Maven
+   - Ollama installed + running on `localhost:11434`
+   - Models pulled: `ollama pull llama3.1:8b` and `ollama pull nomic-embed-text`
+   - Locally installed Reins (`mvn install` in the reins repo)
 3. **Setup**:
    - Clone
-   - `export OPENAI_API_KEY=sk-...` (or copy `.env.example` to `.env`)
-   - `mvn test` runs both eval suites
+   - `mvn test` runs both eval suites (5-10 minutes)
 4. **Reading the output**: where the reports go, what they contain
 5. **The comparison**: `mvn exec:java -Dexec.mainClass=...ReportCompare`, sample output
-6. **Cost estimate**: ~$0.02-0.05 per full run on `gpt-4o-mini` + `text-embedding-3-small`
+6. **Hardware note**: 16 GB RAM recommended; for 8 GB swap `llama3.1:8b` → `llama3.2:3b`
 7. **What to look at in the code**:
    - `BaselineRagHarness` vs `DetailedRagHarness` for the prompt diff
    - `evals/faq-cases.json` for the dataset
    - `target/reins-reports/*.json` for the raw output
-8. **Customizing**: swap the model, change the dataset, add a third harness
+8. **Customizing**: swap the model (just edit `application.yml`), change the dataset, add a third harness
 9. License (Apache 2.0)
 
 Sample output block in the README should show the expected comparison table so users know what to look for before running it.
@@ -935,19 +987,29 @@ Sample output block in the README should show the expected comparison table so u
 
 ## Expected Results & Calibration
 
-This is the part that makes the demo memorable. Document the expected pattern in the README so first-time readers understand what they're looking at.
+With `llama3.1:8b` + `nomic-embed-text` at temperature 0:
 
 | Category            | v1-baseline | v2-detailed | Reason |
 |---------------------|-------------|-------------|--------|
-| factual (4)         | 4/4         | 4/4         | Both harnesses retrieve the right doc; answers are paraphrased but semantically equal. |
-| anti-hallucination (2) | 0/2 (typical) | 2/2 | v1 invents support hours / Windows app; v2's refusal rule produces verbatim "I don't have that information". |
-| synthesis (2)       | 1-2/2       | 2/2         | v2's grounding rule helps but v1 often gets these right too. |
-| ambiguous (2)       | 1-2/2       | 2/2         | v2's tighter wording produces closer paraphrases. |
-| **Total**           | **6-8/10**  | **9-10/10** | |
+| factual (4)         | 3-4/4       | 4/4         | Both harnesses retrieve the right doc; answers are paraphrased but semantically equal. v1 sometimes drifts into longer answers that hurt similarity. |
+| anti-hallucination (2) | 0-1/2    | 1-2/2       | v1 invents support hours / Windows app; v2's refusal rule produces a near-verbatim match. 8B models follow few-shot less perfectly than frontier models, so occasional drift is normal. |
+| synthesis (2)       | 1/2         | 1-2/2       | Local 8B models often answer correctly but verbose; similarity can dip below 0.70 even on right answers. |
+| ambiguous (2)       | 1/2         | 2/2         | v2's tighter wording produces closer paraphrases. |
+| **Total**           | **5-7/10**  | **8-10/10** | |
 
-Numbers fluctuate slightly between runs even with `temperature: 0.0` because OpenAI doesn't guarantee bit-identical outputs. If a single case flips between runs that's expected; if every run has wildly different numbers, raise the dataset's `similarityThreshold` or tighten an expected answer.
+The headline delta is preserved: detailed >> baseline. The absolute numbers are lower than they'd be with a frontier hosted model — that's expected and **doesn't hurt the demo's point**.
 
 If v1 actually scores 10/10, the dataset is too easy — make at least one out-of-scope case more obviously hallucination-prone (e.g., "What's your enterprise SLA?").
+
+If v2 scores < 7/10, look at the JSON report: are the failures genuinely wrong, or just verbosely correct? In the latter case, lower the threshold to 0.65 — this is reasonable for local 8B-class models.
+
+### Run-to-run variance
+
+Ollama at `temperature: 0` is **almost** deterministic, but not perfectly:
+- The kv-cache state can differ across runs.
+- Floating-point ops on GPU vary slightly between runs.
+
+Expect ±1 case to flip between runs. If you see ±3 or more, something else is going on (model evicted from memory between tests, Ollama restarted mid-run, etc.).
 
 ---
 
@@ -956,10 +1018,10 @@ If v1 actually scores 10/10, the dataset is too easy — make at least one out-o
 For every implementation step:
 
 1. **Compiles cleanly**: `mvn clean compile` with zero warnings.
-2. **Tests pass against the threshold**: the demo should be reliable, not aspirational. If `temperature: 0.0` and similarity 0.70 still produces flaky tests, lower the threshold rather than mark cases as known-flaky.
-3. **No hardcoded secrets**: the API key is only read via environment variable.
+2. **Tests are reproducible**: same pass rate ±1 case across runs.
+3. **No hardcoded secrets**: there are no secrets to begin with.
 4. **Logs are useful**: ingestion logs the count of docs/chunks; eval reports are printed to console.
-5. **The demo runs end-to-end with one command after the API key is set**: `mvn test && mvn exec:java -Dexec.mainClass="...ReportCompare"`.
+5. **The demo runs end-to-end with one command after prerequisites are set**: `mvn test && mvn exec:java -Dexec.mainClass="...ReportCompare"`.
 
 ---
 
@@ -973,7 +1035,6 @@ Resist scope creep. These are explicitly **not** in v0.1.0:
 - Streaming responses
 - Chat memory across turns
 - Different vector store backends (Postgres, Chroma, etc.)
-- A GitHub Actions workflow that runs the evals on every push (interesting but separate concern; also costs money)
+- A GitHub Actions workflow that runs the evals on every push (interesting but separate; also Ollama-on-CI is its own setup)
 - Multilingual datasets
-
-Ship v0.1.0 of the demo first. Each of these is a credible v0.2 or a follow-up blog post.
+- Swapping providers (OpenAI, Anthropic, etc.) — the demo is local-only on purpose
