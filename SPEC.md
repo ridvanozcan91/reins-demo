@@ -22,7 +22,7 @@ This project does **not** modify or fork Reins. It depends on `reins-spring-boot
 - **Spring Boot**: 3.3.5 (must match Reins's compile-time version)
 - **Spring AI**: 1.1.6 (must match Reins)
 - **Ollama** (local LLM runtime, https://ollama.com):
-   - Chat model: `llama3.1:8b` (4.7 GB download, ~6 GB resident)
+   - Chat model: `llama3.2` (3B, ~2 GB download, ~3 GB resident)
    - Embedding model: `nomic-embed-text` (274 MB, 768-dim vectors)
 - **Vector store**: `SimpleVectorStore` (in-memory) — keeps the demo dependency-free; no Docker, no Postgres
 - **Reins**: `io.github.ridvanozcan91:reins-spring-boot-starter:0.1.0-SNAPSHOT`
@@ -32,9 +32,9 @@ Use Spring AI BOM + Spring Boot dependencies BOM for version management.
 
 ### Hardware requirements
 
-`llama3.1:8b` needs ~6 GB RAM resident. Suitable for any 16 GB laptop. On Apple Silicon and modern Linux with a discrete GPU it runs fast (>20 tokens/s); on a CPU-only x86 laptop expect 5-10 tokens/s, so the full eval suite (~20 chat invocations) will take 5-10 minutes.
+`llama3.2` (3B) needs ~3 GB RAM resident. Comfortable on any 8 GB+ laptop. On Apple Silicon it runs fast (>30 tokens/s); on CPU-only x86 expect 10-20 tokens/s, so the full eval suite (~20 chat invocations) takes 2-5 minutes.
 
-If you have only 8 GB of RAM, swap the chat model to `llama3.2:3b` in `application.yml`. Expect lower pass rates from the baseline harness (smaller models hallucinate more); the comparison story still works.
+For higher baseline quality on a 16 GB+ machine, swap to `llama3.1:8b` in `application.yml` (and `ollama pull llama3.1:8b` first). Expect higher baseline pass rates and a smaller v1-vs-v2 delta.
 
 ### Why local models for a demo?
 
@@ -98,7 +98,7 @@ Before running anything:
    - Or download from https://ollama.com/download
 2. **Pull the models**:
    ```bash
-   ollama pull llama3.1:8b
+   ollama pull llama3.2
    ollama pull nomic-embed-text
    ```
 3. **Make sure Ollama is running**:
@@ -233,7 +233,7 @@ spring:
       base-url: http://localhost:11434
       chat:
         options:
-          model: llama3.1:8b
+          model: llama3.2
           temperature: 0.0          # deterministic for stable eval
       embedding:
         options:
@@ -245,9 +245,9 @@ logging:
     io.github.ridvanozcan91: INFO
 ```
 
-`temperature: 0.0` is deliberate — eval results need to be reproducible. Ollama's `llama3.1:8b` at temperature 0 is highly stable run-to-run (more so than hosted models, since you control the weights).
+`temperature: 0.0` is deliberate — eval results need to be reproducible. Ollama's `llama3.2` at temperature 0 is highly stable run-to-run (more so than hosted models, since you control the weights).
 
-If running on 8 GB RAM, change `llama3.1:8b` to `llama3.2:3b` (and `ollama pull llama3.2:3b` first).
+For higher baseline quality on a 16 GB+ machine, change `llama3.2` to `llama3.1:8b` (and `ollama pull llama3.1:8b` first).
 
 ### `.gitignore`
 
@@ -277,7 +277,7 @@ mvn clean install -DskipTests
 Then:
 
 ```bash
-ollama pull llama3.1:8b
+ollama pull llama3.2
 ollama pull nomic-embed-text
 ollama serve   # if not already running as a service
 ```
@@ -686,7 +686,7 @@ Design choices:
 - Explicit refusal string for out-of-scope questions — this is what beats the baseline on hallucination cases.
 - Few-shot examples carry both shape (one sentence) and behavior (refuse politely).
 
-**On llama3.1:8b specifically**: 8B-class instruction-tuned models follow few-shot patterns less reliably than frontier hosted models. If you observe the detailed harness still hallucinating on out-of-scope questions, the fix is usually to **make the refusal example more prominent** (move it to first, or repeat it). Do not lower the threshold — that masks the bug.
+**On llama3.2 (3B) specifically**: small instruction-tuned models follow few-shot patterns less reliably than frontier hosted models. If you observe the detailed harness still hallucinating on out-of-scope questions, the fix is usually to **make the refusal example more prominent** (move it to first, or repeat it). Do not lower the threshold — that masks the bug.
 
 ### Acceptance: same as Step 5 but for `rag/v2-detailed`.
 
@@ -966,14 +966,14 @@ Write a README that covers, in this order:
 2. **Prerequisites**:
    - Java 21, Maven
    - Ollama installed + running on `localhost:11434`
-   - Models pulled: `ollama pull llama3.1:8b` and `ollama pull nomic-embed-text`
+   - Models pulled: `ollama pull llama3.2` and `ollama pull nomic-embed-text`
    - Locally installed Reins (`mvn install` in the reins repo)
 3. **Setup**:
    - Clone
    - `mvn test` runs both eval suites (5-10 minutes)
 4. **Reading the output**: where the reports go, what they contain
 5. **The comparison**: `mvn exec:java -Dexec.mainClass=...ReportCompare`, sample output
-6. **Hardware note**: 16 GB RAM recommended; for 8 GB swap `llama3.1:8b` → `llama3.2:3b`
+6. **Hardware note**: 8 GB RAM is enough; for higher baseline quality on 16 GB+ swap `llama3.2` → `llama3.1:8b`
 7. **What to look at in the code**:
    - `BaselineRagHarness` vs `DetailedRagHarness` for the prompt diff
    - `evals/faq-cases.json` for the dataset
@@ -987,13 +987,13 @@ Sample output block in the README should show the expected comparison table so u
 
 ## Expected Results & Calibration
 
-With `llama3.1:8b` + `nomic-embed-text` at temperature 0:
+With `llama3.2` + `nomic-embed-text` at temperature 0:
 
 | Category            | v1-baseline | v2-detailed | Reason |
 |---------------------|-------------|-------------|--------|
 | factual (4)         | 3-4/4       | 4/4         | Both harnesses retrieve the right doc; answers are paraphrased but semantically equal. v1 sometimes drifts into longer answers that hurt similarity. |
-| anti-hallucination (2) | 0-1/2    | 1-2/2       | v1 invents support hours / Windows app; v2's refusal rule produces a near-verbatim match. 8B models follow few-shot less perfectly than frontier models, so occasional drift is normal. |
-| synthesis (2)       | 1/2         | 1-2/2       | Local 8B models often answer correctly but verbose; similarity can dip below 0.70 even on right answers. |
+| anti-hallucination (2) | 0-1/2    | 1-2/2       | v1 invents support hours / Windows app; v2's refusal rule produces a near-verbatim match. Small models follow few-shot less perfectly than frontier models, so occasional drift is normal. |
+| synthesis (2)       | 1/2         | 1-2/2       | Local small models often answer correctly but verbose; similarity can dip below 0.70 even on right answers. |
 | ambiguous (2)       | 1/2         | 2/2         | v2's tighter wording produces closer paraphrases. |
 | **Total**           | **5-7/10**  | **8-10/10** | |
 
@@ -1001,7 +1001,7 @@ The headline delta is preserved: detailed >> baseline. The absolute numbers are 
 
 If v1 actually scores 10/10, the dataset is too easy — make at least one out-of-scope case more obviously hallucination-prone (e.g., "What's your enterprise SLA?").
 
-If v2 scores < 7/10, look at the JSON report: are the failures genuinely wrong, or just verbosely correct? In the latter case, lower the threshold to 0.65 — this is reasonable for local 8B-class models.
+If v2 scores < 7/10, look at the JSON report: are the failures genuinely wrong, or just verbosely correct? In the latter case, lower the threshold to 0.65 — this is reasonable for local small models.
 
 ### Run-to-run variance
 
