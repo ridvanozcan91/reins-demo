@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: reins-demo
+  ai:
+    openai:
+      api-key: ${OPENAI_API_KEY}
+      chat:
+        options:
+          model: gpt-4o-mini
+          temperature: 0.0          # deterministic for stable eval
+      embedding:
+        options:
+          model: text-embedding-3-small
+
+logging:
+  level:
+    org.springframework.ai: INFO
+    io.github.ridvanozcan91: INFO
