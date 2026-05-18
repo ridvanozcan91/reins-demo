@@ -1,16 +1,18 @@
 spring:
   application:
     name: reins-demo
+  main:
+    web-application-type: none
   ai:
-    openai:
-      api-key: ${OPENAI_API_KEY}
+    ollama:
+      base-url: http://localhost:11434
       chat:
         options:
-          model: gpt-4o-mini
+          model: llama3.2
           temperature: 0.0          # deterministic for stable eval
       embedding:
         options:
-          model: text-embedding-3-small
+          model: nomic-embed-text
 
 logging:
   level:
