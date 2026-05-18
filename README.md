@@ -1,6 +1,6 @@
 # reins-demo
 
-A reference RAG demo for the [Reins](https://github.com/ridvanozcan91/reins) library. It builds a small retrieval-augmented chatbot for a fictional SaaS product ("Aurora Notes") backed by an in-memory vector store, defines **two versions of the same harness** (a baseline prompt and a detailed, few-shot-grounded prompt), runs the same 10-case evaluation dataset against both, and produces side-by-side pass-rate reports. Everything runs locally on Ollama — no API keys, no Docker, no external services.
+A reference RAG demo for the [Reins](https://github.com/roz-labs/reins) library. It builds a small retrieval-augmented chatbot for a fictional SaaS product ("Aurora Notes") backed by an in-memory vector store, defines **two versions of the same harness** (a baseline prompt and a detailed, few-shot-grounded prompt), runs the same 10-case evaluation dataset against both, and produces side-by-side pass-rate reports. Everything runs locally on Ollama — no API keys, no Docker, no external services.
 
 ## Prerequisites
 
@@ -21,7 +21,7 @@ Verify Ollama is up: `curl http://localhost:11434/api/tags` should list both mod
 ## Setup
 
 ```bash
-git clone https://github.com/ridvanozcan91/reins-demo.git
+git clone https://github.com/roz-labs/reins-demo.git
 cd reins-demo
 mvn test
 ```
@@ -45,7 +45,7 @@ Each report contains the test class name, total/passed case counts, average simi
 After running the tests, print a side-by-side comparison:
 
 ```bash
-mvn exec:java -Dexec.mainClass="io.github.ridvanozcan91.reinsdemo.compare.ReportCompare"
+mvn exec:java -Dexec.mainClass="io.github.rozlabs.reinsdemo.compare.ReportCompare"
 ```
 
 Sample output:
@@ -79,8 +79,8 @@ For higher baseline quality on a 16 GB+ machine, swap `llama3.2` → `llama3.1:8
 
 ## What to look at in the code
 
-- `src/main/java/io/github/ridvanozcan91/reinsdemo/harness/BaselineRagHarness.java` — v1, the minimal prompt.
-- `src/main/java/io/github/ridvanozcan91/reinsdemo/harness/DetailedRagHarness.java` — v2, role + strict grounding + few-shot. Diff this against v1 to see exactly what changed.
+- `src/main/java/io/github/roz-labs/reinsdemo/harness/BaselineRagHarness.java` — v1, the minimal prompt.
+- `src/main/java/io/github/roz-labs/reinsdemo/harness/DetailedRagHarness.java` — v2, role + strict grounding + few-shot. Diff this against v1 to see exactly what changed.
 - `src/test/resources/evals/faq-cases.json` — the 10-case dataset, with categories (factual, anti-hallucination, synthesis, ambiguous).
 - `src/test/java/.../BaselineRagHarnessEvalTest.java` and `DetailedRagHarnessEvalTest.java` — the `@ReinsEval` test classes. Note how little code they contain.
 - `target/reins-reports/*.json` — the raw eval output.

@@ -1,9 +1,9 @@
-package io.github.ridvanozcan91.reinsdemo;
+package io.github.rozlabs.reinsdemo;
 
-import io.github.ridvanozcan91.reins.core.EvalCase;
-import io.github.ridvanozcan91.reins.eval.EvalContext;
-import io.github.ridvanozcan91.reins.eval.ReinsEval;
-import io.github.ridvanozcan91.reinsdemo.harness.DetailedRagHarness;
+import io.github.rozlabs.reins.core.EvalCase;
+import io.github.rozlabs.reins.eval.EvalContext;
+import io.github.rozlabs.reins.eval.ReinsEval;
+import io.github.rozlabs.reinsdemo.harness.DetailedRagHarness;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 

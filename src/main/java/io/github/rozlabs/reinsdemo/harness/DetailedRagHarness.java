@@ -1,7 +1,7 @@
-package io.github.ridvanozcan91.reinsdemo.harness;
+package io.github.rozlabs.reinsdemo.harness;
 
-import io.github.ridvanozcan91.reins.core.Harness;
-import io.github.ridvanozcan91.reins.core.ReinsHarness;
+import io.github.rozlabs.reins.core.Harness;
+import io.github.rozlabs.reins.core.ReinsHarness;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.vectorstore.SearchRequest;

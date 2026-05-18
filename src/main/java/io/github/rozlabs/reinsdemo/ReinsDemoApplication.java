@@ -1,4 +1,4 @@
-package io.github.ridvanozcan91.reinsdemo;
+package io.github.rozlabs.reinsdemo;
 
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;

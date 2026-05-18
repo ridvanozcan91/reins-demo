@@ -1,4 +1,4 @@
-package io.github.ridvanozcan91.reinsdemo.compare;
+package io.github.rozlabs.reinsdemo.compare;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -16,7 +16,7 @@ import java.util.stream.Stream;
  * BaselineRagHarnessEvalTest and DetailedRagHarnessEvalTest reports under
  * target/reins-reports/.
  *
- * Run: mvn exec:java -Dexec.mainClass="io.github.ridvanozcan91.reinsdemo.compare.ReportCompare"
+ * Run: mvn exec:java -Dexec.mainClass="io.github.rozlabs.reinsdemo.compare.ReportCompare"
  */
 public class ReportCompare {
 

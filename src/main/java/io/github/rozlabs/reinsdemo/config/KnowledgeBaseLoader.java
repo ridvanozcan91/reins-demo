@@ -1,4 +1,4 @@
-package io.github.ridvanozcan91.reinsdemo.config;
+package io.github.rozlabs.reinsdemo.config;
 
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

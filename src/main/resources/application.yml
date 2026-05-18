@@ -17,4 +17,4 @@ spring:
 logging:
   level:
     org.springframework.ai: INFO
-    io.github.ridvanozcan91: INFO
+    io.github.rozlabs: INFO
