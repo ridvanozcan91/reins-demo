@@ -13,7 +13,9 @@ A reference RAG demo for the [Reins](https://github.com/roz-labs/reins) library.
   ```
 - **Reins** installed in your local Maven repo. From a clone of the `reins` repo:
   ```bash
-  mvn clean install -DskipTests
+  mvn clean install
+  # Or skip integration tests for faster setup:
+  # mvn clean install -DskipTests
   ```
 
 Verify Ollama is up: `curl http://localhost:11434/api/tags` should list both models.
