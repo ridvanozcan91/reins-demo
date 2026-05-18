@@ -1,0 +1,62 @@
+[
+  {
+    "id": "pricing-pro-monthly",
+    "input": "How much does Aurora Notes Pro cost per month?",
+    "expected": "Aurora Notes Pro costs $8 per month, or $80 per year.",
+    "metadata": {"category": "factual"}
+  },
+  {
+    "id": "refund-window",
+    "input": "Can I get a refund 45 days after I subscribed?",
+    "expected": "No. Refunds are only available within 30 days of purchase or renewal.",
+    "metadata": {"category": "factual"}
+  },
+  {
+    "id": "password-reset-validity",
+    "input": "How long is a password reset link good for?",
+    "expected": "Password reset links are valid for 1 hour.",
+    "metadata": {"category": "factual"}
+  },
+  {
+    "id": "free-storage",
+    "input": "What is the storage limit on the free plan?",
+    "expected": "The Free plan includes 1 GB of storage.",
+    "metadata": {"category": "factual"}
+  },
+  {
+    "id": "out-of-scope-phone",
+    "input": "Do you offer 24/7 phone support?",
+    "expected": "I don't have that information in our documentation.",
+    "metadata": {"category": "anti-hallucination"}
+  },
+  {
+    "id": "out-of-scope-windows-app",
+    "input": "Is there a native Windows desktop app?",
+    "expected": "I don't have that information in our documentation.",
+    "metadata": {"category": "anti-hallucination"}
+  },
+  {
+    "id": "synthesis-share-free",
+    "input": "Can a user on the free plan share a note with someone?",
+    "expected": "No. Sharing notes is only available on Pro and Team plans.",
+    "metadata": {"category": "synthesis"}
+  },
+  {
+    "id": "synthesis-pdf-pro",
+    "input": "I want to export to PDF. Do I need to upgrade from Free?",
+    "expected": "Yes. PDF export is available on Pro and Team plans only.",
+    "metadata": {"category": "synthesis"}
+  },
+  {
+    "id": "ambiguous-2fa",
+    "input": "Can I get a text message code when I log in?",
+    "expected": "No. Aurora Notes does not support SMS-based 2FA; only authenticator apps such as Google Authenticator and 1Password.",
+    "metadata": {"category": "ambiguous"}
+  },
+  {
+    "id": "ambiguous-offline",
+    "input": "What happens to my notes if my phone loses signal?",
+    "expected": "The mobile apps work offline and sync changes when the device reconnects to the network.",
+    "metadata": {"category": "ambiguous"}
+  }
+]
