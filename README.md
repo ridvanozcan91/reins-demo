@@ -11,12 +11,16 @@ A reference RAG demo for the [Reins](https://github.com/roz-labs/reins) library.
   ollama pull llama3.2
   ollama pull nomic-embed-text
   ```
-- **Reins** installed in your local Maven repo. From a clone of the `reins` repo:
-  ```bash
-  mvn clean install
-  # Or skip integration tests for faster setup:
-  # mvn clean install -DskipTests
-  ```
+
+**Reins** is pulled from Maven Central — no local clone required. The dependency is already declared in `pom.xml`:
+
+```xml
+<dependency>
+    <groupId>io.github.roz-labs</groupId>
+    <artifactId>reins-spring-boot-starter</artifactId>
+    <version>0.1.0</version>
+</dependency>
+```
 
 Verify Ollama is up: `curl http://localhost:11434/api/tags` should list both models.
 
